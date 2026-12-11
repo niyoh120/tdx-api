@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 import pytest
+
 from tdx_api.tdx.adjust import (
     apply_factor_chain,
     apply_forward_adjust,

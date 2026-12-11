@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import pytest
+
 from tdx_api.client import TdxService
 from tdx_api.config import Config
 from tdx_api.markets import get_spec

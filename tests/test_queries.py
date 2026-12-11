@@ -9,6 +9,8 @@ from __future__ import annotations
 from datetime import datetime
 
 import pytest
+from tdx_fakes import FakeSession, fake_factory, make_config
+
 from tdx_api.client import TdxService
 from tdx_api.errors import (
     AdjustmentUnavailableError,
@@ -44,7 +46,6 @@ from tdx_api.tdx.models import (
     Transaction,
     XdxrRecord,
 )
-from tdx_fakes import FakeSession, fake_factory, make_config
 
 SH = get_spec("cn_sh")
 HK = get_spec("hk")
