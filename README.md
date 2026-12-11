@@ -10,16 +10,16 @@
 
 - **协议复杂度单点持有**：三类协议（标准 TDX / MAC / MAC EX）、帧编解码、字节级容错、QFQ 复权都在服务内消化；消费端拿到的就是干净 JSON。
 - **上游即公开免费端口**：无需账号凭据；服务内置候选主机池（可覆盖）与主机健康缓存，单台失效自动切换。
-- **消费端已迁移**：`openbb_finance/` 的 `TdxSource` 现以 HTTP 消费本服务（`sources.tdx.base_url` 门控），运行依赖已不含 easy-tdx；本服务独立部署、独立发版。
+- **独立部署、独立发版**：纯 HTTP 数据服务，任意消费端按契约调用即可，运行依赖零第三方行情 SDK。
 
 ## 快速开始
 
 ```bash
 # 本地运行（默认 127.0.0.1:8011）
-mise run tdx-api
+mise run dev
 
 # 或 Docker
-mise run docker-build-tdx-api
+mise run docker-build
 ```
 
 ```bash
@@ -88,22 +88,22 @@ curl "http://127.0.0.1:8011/api/v1/klines?market=cn_sh&code=600000&interval=1d&a
 
 | 项 | 默认 | 环境变量 |
 |---|---|---|
-| 请求总预算 | 30s | `FA_TDX_REQUEST_BUDGET_SECONDS` |
-| 单次连接 | 3s | `FA_TDX_CONNECT_SECONDS` |
-| 单次读写 | 5s | `FA_TDX_IO_SECONDS` |
-| 主机切换上限 | 2 | `FA_TDX_MAX_HOST_SWITCHES` |
-| 上游并发 | 8 | `FA_TDX_MAX_CONCURRENCY` |
-| 排队等待 | 1s（超限 429） | `FA_TDX_QUEUE_WAIT_SECONDS` |
-| 单页返回上限 | 1000 | `FA_TDX_MAX_PAGE_LIMIT` |
-| 目录缓存条目上限 | 30000/市场 | `FA_TDX_DIRECTORY_MAX_ENTRIES` |
+| 请求总预算 | 30s | `TDX_REQUEST_BUDGET_SECONDS` |
+| 单次连接 | 3s | `TDX_CONNECT_SECONDS` |
+| 单次读写 | 5s | `TDX_IO_SECONDS` |
+| 主机切换上限 | 2 | `TDX_MAX_HOST_SWITCHES` |
+| 上游并发 | 8 | `TDX_MAX_CONCURRENCY` |
+| 排队等待 | 1s（超限 429） | `TDX_QUEUE_WAIT_SECONDS` |
+| 单页返回上限 | 1000 | `TDX_MAX_PAGE_LIMIT` |
+| 目录缓存条目上限 | 30000/市场 | `TDX_DIRECTORY_MAX_ENTRIES` |
 
 - 请求级会话：每个请求独占上游 socket，结束即关闭；连接级故障按候选主机顺序切换并重放（读命令幂等）；预算耗尽 504，全部主机不可用 503，协议/数据质量错误 502。
-- 目录、XDXR、主机选择均有界 TTL 缓存（默认 300s，`FA_TDX_CACHE_TTL_SECONDS`）。
+- 目录、XDXR、主机选择均有界 TTL 缓存（默认 300s，`TDX_CACHE_TTL_SECONDS`）。
 - 错误响应统一 `{"error": {"code", "message"}}`：`unsupported_capability`/`invalid_parameter`(422)、`upstream_data_error`/`adjustment_unavailable`(502)、`upstream_unavailable`(503)、`budget_exceeded`(504)、`concurrency_saturated`(429)。
 
 ## 安全
 
-- 可选 `X-API-Key`：设置 `FA_TDX_API_KEY` 后所有 `/api/v1/*` 验证（安全字符串比较），`/healthz` 恒公开。
+- 可选 `X-API-Key`：设置 `TDX_API_KEY` 后所有 `/api/v1/*` 验证（安全字符串比较），`/healthz` 恒公开。
 - host/port 只来自管理员配置与内置候选池，查询参数不携带地址；帧解析有魔数/声明长度/精确读取校验，拒绝截断/畸形帧。
 - **内网部署假设**：上游为公开明文行情端口，服务本身无 TLS。远程部署务必启用 API Key 并置于 TLS 反代之后。
 
@@ -111,23 +111,21 @@ curl "http://127.0.0.1:8011/api/v1/klines?market=cn_sh&code=600000&interval=1d&a
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
-| `FA_TDX_HOST` / `FA_TDX_PORT` | `127.0.0.1` / `8011` | 监听地址（Compose 内绑 `0.0.0.0`） |
-| `FA_TDX_API_KEY` | 未设置 | 可选共享密钥 |
-| `FA_TDX_HOSTS_STANDARD` / `FA_TDX_HOSTS_MAC` / `FA_TDX_HOSTS_MAC_EX` | 内置池 | 逗号分隔候选主机覆盖 |
+| `TDX_HOST` / `TDX_PORT` | `127.0.0.1` / `8011` | 监听地址（Compose 内绑 `0.0.0.0`） |
+| `TDX_API_KEY` | 未设置 | 可选共享密钥 |
+| `TDX_HOSTS_STANDARD` / `TDX_HOSTS_MAC` / `TDX_HOSTS_MAC_EX` | 内置池 | 逗号分隔候选主机覆盖 |
 | 其余 | 见上表 | 预算/并发/缓存 |
 
-## 受阻与跳过的检查
+## 已知边界
 
-- **历史记录（easy-tdx 依赖仍在消费端时）**：`uv sync --all-packages` 与 `mise run hooks-install` 曾被供应链问题阻断——easy-tdx 1.20.6 的镜像 wheel URL 已 404。当时按计划保留锁文件原样、未手造哈希。消费端迁移移除 easy-tdx 后，`uv sync --all-packages` 已实测恢复正常，此条目仅作历史留存。
-- **消费端回归**：迁移后由 `mise run openbb-finance-test`（消费端全套离线测试，含跨包 ASGI 契约用例）与 `mise run tdx-api-test`（本服务离线全套）共同覆盖。
-- **诚实标注的未验证字段**：美股墙钟时区、港股报价成交量单位、境内外期货/SGE/指数成交量单位缺少可复核证据，能力矩阵显式标 `null`，不做未验证倍数换算；CFFEX 目录缺失（上游目录无此市场，行情/K线/逐笔可用）。
+- **未验证字段显式留空**：美股墙钟时区、港股报价成交量单位、境内外期货/SGE/指数成交量单位缺少可复核证据，能力矩阵显式标 `null`，不做未验证倍数换算；CFFEX 目录缺失（上游目录无此市场，行情/K线/逐笔可用）。
 
 ## 测试
 
 ```bash
-mise run tdx-api-test        # 离线全套（协议黄金字节/回放/QFQ/查询/HTTP）
-mise run tdx-api-check       # 离线全套 + ruff check/format
-mise run tdx-api-test-live   # 显式连真实行情服务器的冒烟（小规模）
+mise run test        # 离线全套（协议黄金字节/回放/QFQ/查询/HTTP）
+mise run check       # uv lock --check + ruff check/format + 离线全套
+mise run test-live   # 显式连真实行情服务器的冒烟（小规模）
 ```
 
 - 离线套件包含：请求帧与参考实现（easy-tdx 锁定版本，独立环境生成）的逐字节黄金对照、本地 TCP 服务端驱动生产 transport 的压缩/断包/截断/超时回放、手工推导的 QFQ 复权样例、查询编排与 HTTP 错误映射。

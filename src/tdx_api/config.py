@@ -1,6 +1,6 @@
-"""服务配置（``FA_TDX_*`` 环境变量）。
+"""服务配置（``TDX_*`` 环境变量）。
 
-模式沿用 services/schwab-api：frozen dataclass、启动时一次性构建、
+frozen dataclass、启动时一次性构建、
 非法值直接抛 ``ValueError``。默认监听 127.0.0.1:8011（Compose 内绑 0.0.0.0）。
 
 资源预算默认值（批准计划推荐值，均可覆盖）：
@@ -15,7 +15,7 @@ import os
 from dataclasses import dataclass
 from typing import Mapping
 
-ENV_PREFIX = "FA_TDX_"
+ENV_PREFIX = "TDX_"
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8011

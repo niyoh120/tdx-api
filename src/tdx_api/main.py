@@ -1,6 +1,6 @@
 """FastAPI 应用工厂与进程入口。
 
-模式沿用 services/schwab-api：``create_app`` 工厂 + ``Config.from_env``，
+``create_app`` 工厂 + ``Config.from_env``，
 ``/healthz`` 为前缀外存活探针（始终 200，与外部行情可用性分离），
 ``/api/v1/status`` 为协议组就绪状态。``/api/v1/*`` 数据接口受可选
 ``X-API-Key`` 保护（安全字符串比较），``/healthz`` 恒为公开。
